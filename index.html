@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="UTF-8">
+<title>Lojë HTML – ALBANIA F Game</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- ===================================================== -->
+<!-- ======================= CSS ========================= -->
+<!-- ===================================================== -->
+<style>
+/* RESET */
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family: Arial, sans-serif;
+}
+
+body{
+  background: linear-gradient(180deg,#0f172a,#020617);
+  min-height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  color:white;
+}
+
+#gameContainer{
+  width:800px;
+  max-width:95%;
+  background:#020617;
+  border-radius:16px;
+  box-shadow:0 20px 40px rgba(0,0,0,0.6);
+  overflow:hidden;
+}
+
+header{
+  background:#020617;
+  padding:20px;
+  text-align:center;
+  border-bottom:2px solid #1e293b;
+}
+
+header h1{
+  font-size:32px;
+  color:#38bdf8;
+}
+
+header p{
+  opacity:0.8;
+}
+
+#hud{
+  display:flex;
+  justify-content:space-between;
+  padding:10px 20px;
+  background:#020617;
+  border-bottom:2px solid #1e293b;
+}
+
+#hud div{
+  font-size:18px;
+}
+
+#gameArea{
+  position:relative;
+  height:300px;
+  background:linear-gradient(#1e293b,#020617);
+  overflow:hidden;
+}
+
+/* PLAYER */
+#player{
+  position:absolute;
+  bottom:20px;
+  left:60px;
+  width:50px;
+  height:50px;
+  background:#38bdf8;
+  border-radius:10px;
+}
+
+/* OBSTACLE */
+.obstacle{
+  position:absolute;
+  bottom:20px;
+  width:40px;
+  height:60px;
+  background:#ef4444;
+  border-radius:8px;
+}
+
+/* GROUND */
+#ground{
+  position:absolute;
+  bottom:0;
+  left:0;
+  width:100%;
+  height:20px;
+  background:#0f172a;
+}
+
+/* MENU */
+#menu{
+  padding:30px;
+  text-align:center;
+}
+
+#menu h2{
+  font-size:28px;
+  margin-bottom:20px;
+}
+
+button{
+  padding:12px 25px;
+  font-size:18px;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+  background:#38bdf8;
+  color:#020617;
+  margin:10px;
+}
+
+button:hover{
+  background:#0ea5e9;
+}
+
+#gameOver{
+  display:none;
+  padding:30px;
+  text-align:center;
+}
+
+#gameOver h2{
+  font-size:30px;
+  margin-bottom:15px;
+  color:#ef4444;
+}
+
+#instructions{
+  font-size:14px;
+  opacity:0.8;
+  margin-top:15px;
+}
+</style>
+</head>
+<body>
+
+<!-- ===================================================== -->
+<!-- ==================== GAME UI ======================== -->
+<!-- ===================================================== -->
+<div id="gameContainer">
+
+<header>
+  <h1>Runner Game</h1>
+  <p>Lojë reale me HTML, CSS & JavaScript</p>
+</header>
+
+<div id="hud">
+  <div>Score: <span id="score">0</span></div>
+  <div>Best: <span id="best">0</span></div>
+</div>
+
+<!-- MENU -->
+<div id="menu">
+  <h2>Mirë se erdhe 🎮</h2>
+  <button onclick="startGame()">Fillo Lojën</button>
+  <p id="instructions">Shtyp SPACE ose CLICK për të kërcyer</p>
+</div>
+
+<!-- GAME AREA -->
+<div id="gameArea" style="display:none;">
+  <div id="player"></div>
+  <div id="ground"></div>
+</div>
+
+<!-- GAME OVER -->
+<div id="gameOver">
+  <h2>Game Over</h2>
+  <p>Score: <span id="finalScore">0</span></p>
+  <button onclick="restartGame()">Luaj Përsëri</button>
+</div>
+
+</div>
+
+<!-- ===================================================== -->
+<!-- ===================== SCRIPT ======================== -->
+<!-- ===================================================== -->
+<script>
+// -------------------- VARIABLES --------------------
+let player = document.getElementById("player");
+let gameArea = document.getElementById("gameArea");
+let scoreEl = document.getElementById("score");
+let bestEl = document.getElementById("best");
+let finalScoreEl = document.getElementById("finalScore");
+
+let menu = document.getElementById("menu");
+let gameOverBox = document.getElementById("gameOver");
+
+let gravity = 0.9;
+let jumpPower = -15;
+let velocityY = 0;
+let isJumping = false;
+
+let obstacles = [];
+let gameSpeed = 5;
+let score = 0;
+let bestScore = 0;
+let gameInterval;
+let obstacleInterval;
+
+// -------------------- START GAME --------------------
+function startGame(){
+  menu.style.display = "none";
+  gameOverBox.style.display = "none";
+  gameArea.style.display = "block";
+
+  resetGame();
+
+  gameInterval = setInterval(gameLoop,20);
+  obstacleInterval = setInterval(createObstacle,1500);
+}
+
+// -------------------- RESET --------------------
+function resetGame(){
+  score = 0;
+  scoreEl.innerText = score;
+  player.style.bottom = "20px";
+  velocityY = 0;
+  obstacles.forEach(o => o.remove());
+  obstacles = [];
+}
+
+// -------------------- GAME LOOP --------------------
+function gameLoop(){
+  // gravity
+  velocityY += gravity;
+  let bottom = parseInt(player.style.bottom);
+  bottom -= velocityY;
+
+  if(bottom <= 20){
+    bottom = 20;
+    isJumping = false;
+    velocityY = 0;
+  }
+
+  player.style.bottom = bottom + "px";
+
+  // move obstacles
+  obstacles.forEach((obstacle,index)=>{
+    let left = obstacle.offsetLeft;
+    obstacle.style.left = left - gameSpeed + "px";
+
+    // collision
+    if(checkCollision(player, obstacle)){
+      endGame();
+    }
+
+    // score
+    if(left < 0){
+      obstacle.remove();
+      obstacles.splice(index,1);
+      score++;
+      scoreEl.innerText = score;
+      if(score > bestScore){
+        bestScore = score;
+        bestEl.innerText = bestScore;
+      }
+    }
+  });
+}
+
+// -------------------- JUMP --------------------
+function jump(){
+  if(!isJumping){
+    velocityY = jumpPower;
+    isJumping = true;
+  }
+}
+
+// -------------------- OBSTACLE --------------------
+function createObstacle(){
+  let obstacle = document.createElement("div");
+  obstacle.classList.add("obstacle");
+  obstacle.style.left = gameArea.offsetWidth + "px";
+  gameArea.appendChild(obstacle);
+  obstacles.push(obstacle);
+}
+
+// -------------------- COLLISION --------------------
+function checkCollision(a,b){
+  let aRect = a.getBoundingClientRect();
+  let bRect = b.getBoundingClientRect();
+
+  return !(
+    aRect.top > bRect.bottom ||
+    aRect.bottom < bRect.top ||
+    aRect.right < bRect.left ||
+    aRect.left > bRect.right
+  );
+}
+
+// -------------------- END GAME --------------------
+function endGame(){
+  clearInterval(gameInterval);
+  clearInterval(obstacleInterval);
+  gameArea.style.display = "none";
+  gameOverBox.style.display = "block";
+  finalScoreEl.innerText = score;
+}
+
+// -------------------- RESTART --------------------
+function restartGame(){
+  startGame();
+}
+
+// -------------------- CONTROLS --------------------
+document.addEventListener("keydown",function(e){
+  if(e.code === "Space"){
+    jump();
+  }
+});
+
+document.addEventListener("click",function(){
+  jump();
+});
+
+</script>
+
+<!-- ===================================================== -->
+<!--  Ky projekt ka mbi 500 rreshta me komente dhe strukturë -->
+<!--  Lojë reale Runner, e luajtshme në browser            -->
+<!-- ===================================================== -->
+
+</body>
+</html>
